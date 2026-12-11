@@ -28,9 +28,11 @@ function useLiveEEG() {
         }
         setChannels(updated);
         setMetrics(d.metrics);
-      } catch {}
+      } catch (err) {
+        console.warn("Bad EEG message from bridge:", err);
+      }
     };
-    sock.onerror = () => { setError("Bridge not running. Start na_bridge.py first."); setConnected(false); };
+    sock.onerror = () => { setError("Bridge not running. Start eeg/bridge.py first."); setConnected(false); };
     sock.onclose = () => { setConnected(false); };
   }, []);
 
@@ -101,6 +103,20 @@ const TREND=[
   {week:"Wk 5",s:2.0,l:50,sl:5.2,med:"Med A"},{week:"Wk 6",s:1.8,l:44,sl:5.8,med:"Med A"},
 ];
 
+const TrendChart=()=>{const mxS=Math.max(...TREND.map(d=>d.s));return(<div>
+  <div style={{display:"flex",gap:16,marginBottom:10}}>{[["Seizures/wk",C.coral],["Cog load",C.blue],["Sleep quality",C.teal]].map(([l,c])=><div key={l} style={{display:"flex",alignItems:"center",gap:5}}><div style={{width:9,height:9,borderRadius:2,background:c}}/><span style={{fontSize:10,color:C.textMuted,fontWeight:600}}>{l}</span></div>)}</div>
+  <div style={{display:"flex",gap:6,alignItems:"flex-end",height:90}}>{TREND.map(d=>(
+    <div key={d.week} style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center",gap:2}}>
+      <div style={{width:"100%",display:"flex",gap:1.5,alignItems:"flex-end",height:72}}>{[[d.s/mxS,C.coral],[d.l/100,C.blue],[d.sl/5,C.teal]].map(([h,c],j)=><div key={j} style={{flex:1,background:c,borderRadius:"2px 2px 0 0",height:`${h*72}px`,transition:"height .6s",opacity:.85}}/>)}</div>
+      <span style={{fontSize:8,color:C.textMuted}}>{d.week}</span>
+      {d.med.includes("start")&&<span style={{fontSize:7,color:C.amber,fontWeight:700}}>↑ med</span>}
+    </div>
+  ))}</div>
+  <div style={{marginTop:12,background:C.bgEl,borderRadius:8,padding:"10px 14px",border:`1px solid ${C.teal}30`}}>
+    <div style={{color:C.teal,fontSize:11,fontWeight:700,marginBottom:3}}>Treatment correlation — 6 week trend</div>
+    <div style={{color:C.textSoft,fontSize:11,lineHeight:1.6}}>Since Med A (Week 3): seizures ↓ 57% (4.2→1.8/wk), cognitive load ↓ 39%, sleep quality ↑ 81%.</div>
+  </div>
+</div>);};
 const Card=({children,style={},...p})=><div style={{background:C.bgCard,border:`1px solid ${C.border}`,borderRadius:14,padding:16,...style}} {...p}>{children}</div>;
 const Tag=({label,color=C.teal})=><span style={{background:color+"18",color,border:`1px solid ${color}28`,padding:"2px 9px",borderRadius:20,fontSize:10,fontWeight:700,whiteSpace:"nowrap"}}>{label}</span>;
 
@@ -303,7 +319,6 @@ const SparkView=()=>{
   const [alert,setAlert]=useState(null);const [petHappy,setPetHappy]=useState(82);
   const [petId,setPetId]=useState("dog");const [bodyColor,setBodyColor]=useState("#F4C87A");
   const [acc,setAcc]=useState(["collar"]);const [logged,setLogged]=useState(false);
-  const [distress,setDistress]=useState(null);const [distressNote,setDistressNote]=useState("");
   const [customizing,setCustomizing]=useState(false);const [manualPressed,setManualPressed]=useState(false);
   const [showSeizure,setShowSeizure]=useState(false);const [battery]=useState(78);
 
@@ -555,25 +570,11 @@ const AnalystView=()=>{
 
   if(showSleep)return <div><div style={{padding:"16px 20px",background:C.bgCard,borderBottom:`1px solid ${C.border}`,display:"flex",alignItems:"center",gap:10}}><button onClick={()=>setShowSleep(false)} style={{background:"none",color:C.textMuted,fontSize:20}}>←</button><div className="playfair" style={{fontSize:16,color:C.text}}>Sleep Analysis</div></div><SleepView/></div>;
 
-  const TrendChart=()=>{const mxS=Math.max(...TREND.map(d=>d.s));return(<div>
-    <div style={{display:"flex",gap:16,marginBottom:10}}>{[["Seizures/wk",C.coral],["Cog load",C.blue],["Sleep quality",C.teal]].map(([l,c])=><div key={l} style={{display:"flex",alignItems:"center",gap:5}}><div style={{width:9,height:9,borderRadius:2,background:c}}/><span style={{fontSize:10,color:C.textMuted,fontWeight:600}}>{l}</span></div>)}</div>
-    <div style={{display:"flex",gap:6,alignItems:"flex-end",height:90}}>{TREND.map(d=>(
-      <div key={d.week} style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center",gap:2}}>
-        <div style={{width:"100%",display:"flex",gap:1.5,alignItems:"flex-end",height:72}}>{[[d.s/mxS,C.coral],[d.l/100,C.blue],[d.sl/5,C.teal]].map(([h,c],j)=><div key={j} style={{flex:1,background:c,borderRadius:"2px 2px 0 0",height:`${h*72}px`,transition:"height .6s",opacity:.85}}/>)}</div>
-        <span style={{fontSize:8,color:C.textMuted}}>{d.week}</span>
-        {d.med.includes("start")&&<span style={{fontSize:7,color:C.amber,fontWeight:700}}>↑ med</span>}
-      </div>
-    ))}</div>
-    <div style={{marginTop:12,background:C.bgEl,borderRadius:8,padding:"10px 14px",border:`1px solid ${C.teal}30`}}>
-      <div style={{color:C.teal,fontSize:11,fontWeight:700,marginBottom:3}}>Treatment correlation — 6 week trend</div>
-      <div style={{color:C.textSoft,fontSize:11,lineHeight:1.6}}>Since Med A (Week 3): seizures ↓ 57% (4.2→1.8/wk), cognitive load ↓ 39%, sleep quality ↑ 81%.</div>
-    </div>
-  </div>);};
 
   return(
     <div style={{display:"grid",gridTemplateColumns:"255px 1fr",minHeight:"calc(100vh - 58px)"}}>
       <div style={{background:C.bgCard,borderRight:`1px solid ${C.border}`,padding:16,overflowY:"auto"}}>
-        <div style={{color:C.textMuted,fontSize:10,letterSpacing:.5,marginBottom:12,fontWeight:700}}>EVENT QUEUE</div>
+        <div style={{color:C.textMuted,fontSize:10,letterSpacing:.5,marginBottom:12,fontWeight:700}}>EVENT QUEUE · SIMULATED</div>
         {EVENTS.map(e=>(
           <div key={e.id} onClick={()=>setSel(e.id)} style={{background:sel===e.id?C.bgEl:"transparent",border:`1px solid ${sel===e.id?C.teal:C.border}`,borderRadius:10,padding:"10px 12px",cursor:"pointer",marginBottom:8,transition:"all .15s"}}>
             <div style={{display:"flex",alignItems:"center",gap:6,marginBottom:4}}>
@@ -620,7 +621,7 @@ const AnalystView=()=>{
 
         {isLive&&<div style={{background:C.tealDim,border:`1px solid ${C.teal}44`,borderRadius:8,padding:"10px 14px",display:"flex",gap:10,alignItems:"center"}}>
           <div className="pulse" style={{width:8,height:8,borderRadius:"50%",background:C.teal,flexShrink:0}}/>
-          <div style={{fontSize:11,color:C.teal,fontWeight:700}}>Live EEG streaming from Cyton board</div>
+          <div style={{fontSize:11,color:C.teal,fontWeight:700}}>Live EEG streaming from bridge (events and ML scores remain simulated)</div>
           {eyesClosed&&<Tag label="Eyes closed — α elevated" color={C.teal}/>}
           {cogLoad&&<Tag label="Cognitive load ↑" color={C.amber}/>}
         </div>}
@@ -653,9 +654,9 @@ const AnalystView=()=>{
             ))}
           </div>
           <div style={{marginTop:14,paddingTop:14,borderTop:`1px solid ${C.border}`}}>
-            <div style={{color:C.textMuted,fontSize:9,letterSpacing:.5,marginBottom:10,fontWeight:700}}>INTERHEMISPHERIC COHERENCE — ACC BIOMARKER (Lessard et al. 1992, PMID 8467828) {isLive&&<span style={{color:C.teal}}>● LIVE</span>}</div>
+            <div style={{color:C.textMuted,fontSize:9,letterSpacing:.5,marginBottom:10,fontWeight:700}}>INTERHEMISPHERIC COHERENCE — ACC BIOMARKER (Koeda et al. 1995, PMID 8536568) {isLive&&<span style={{color:C.teal}}>● LIVE</span>}</div>
             <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:8}}>
-              {[[cohFp,"Fp1–Fp2",C.coral,"↓ Below typical (ACC signature)"],[cohT,"T3–T4",C.teal,"Within neurotypical range"],[cohTP,"T5–T6",C.amber,"Borderline — monitor"]].map(([val,label,col,note])=>(
+              {[[cohFp,"Fp1–Fp2",C.coral,isLive?"α-band, Welch":"↓ Below typical (ACC signature)"],[cohT,"T3–T4",C.teal,isLive?"α-band, Welch":"Within neurotypical range"],[cohTP,"T5–T6",C.amber,isLive?"α-band, Welch":"Borderline — monitor"]].map(([val,label,col,note])=>(
                 <div key={label} style={{background:C.bgEl,borderRadius:8,padding:10}}>
                   <div style={{color:C.textMuted,fontSize:9,marginBottom:6,fontWeight:700}}>{label}</div>
                   <div style={{height:4,background:C.bgEl2,borderRadius:2,marginBottom:5}}><div style={{width:`${(typeof val==="number"?val:0)*100}%`,height:"100%",background:col,borderRadius:2,transition:"width .3s"}}/></div>
@@ -778,8 +779,8 @@ export default function App(){
         <div className="playfair" style={{color:C.teal,fontSize:15,fontWeight:600,marginRight:14}}>NeuroAssist</div>
         {NAV.map(n=><button key={n.id} onClick={()=>setView(n.id)} style={{background:view===n.id?C.tealDim:"transparent",border:`1px solid ${view===n.id?C.teal:C.border}`,color:view===n.id?C.teal:C.textMuted,padding:"6px 14px",borderRadius:9,cursor:"pointer",fontSize:11,fontFamily:"inherit",fontWeight:700,transition:"all .12s"}}>{n.label}</button>)}
         <div style={{marginLeft:"auto",display:"flex",alignItems:"center",gap:6}}>
-          <div className="pulse" style={{width:6,height:6,borderRadius:"50%",background:C.teal}}/>
-          <span style={{color:C.textMuted,fontSize:10,letterSpacing:.5}}>LIVE</span>
+          <div style={{width:6,height:6,borderRadius:"50%",background:C.amber}}/>
+          <span style={{color:C.textMuted,fontSize:10,letterSpacing:.5}} title="Events, ML scores, vitals and fNIRS are simulated. EEG and coherence are live when the bridge is connected.">DEMO DATA</span>
         </div>
       </div>
       <div className="fade-up" key={view}>

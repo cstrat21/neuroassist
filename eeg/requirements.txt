@@ -1,5 +1,5 @@
-brainflow
+brainflow>=5.0
 numpy
 scipy
 matplotlib
-websockets
+websockets>=12
