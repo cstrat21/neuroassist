@@ -4,6 +4,17 @@ Prototype software for NeuroAssist, a modular EEG wearable for young people with
 
 The demo streams live EEG from an OpenBCI Cyton board into a React web app.
 
+![Analyst view of the NeuroAssist web app, showing the event queue, 7-channel EEG, ML seizure flag, and interhemispheric coherence](docs/images/analyst-view.png)
+*Analyst view, showing demo data. Click "Connect Live EEG" to switch to the live Cyton stream.*
+
+<p>
+  <img src="docs/images/patient-app.png" alt="Patient-facing Spark view with pet companion, brain-watch meter, battery and SOS button" height="360">
+  <img src="docs/images/cap-render.jpg" alt="Concept render: sensor strip inside a baseball cap" height="180">
+  <img src="docs/images/headband-render.jpg" alt="Concept render: modular EEG headband" height="180">
+</p>
+
+*On the left is the patient-facing "Spark" view. On the right are concept renders of the modular sensor strip in two carriers, a cap and a headband.*
+
 ```
 Cyton board ──USB dongle──▶ eeg/na_bridge.py ──ws://localhost:8765──▶ web-app (React)
 ```
@@ -16,7 +27,7 @@ Cyton board ──USB dongle──▶ eeg/na_bridge.py ──ws://localhost:8765
 | `eeg/neuroassist_bridge.py` | Longer, fully commented version of the same bridge. |
 | `eeg/neuroassist_stream.py` | Standalone live EEG viewer (matplotlib), no web app needed. |
 | `eeg/neuroassist_stream_v2.py` | Lab-ready analysis viewer: alpha/theta power, eyes-open vs. eyes-closed detection, interhemispheric coherence (Fp1–Fp2, T3–T4). |
-| `web-app/` | React + Vite analyst/caregiver app. |
+| `web-app/` | React + Vite app with three views: Spark (patient), Guardian (caregiver), and Analyst (clinician). |
 | `data/2026-06-01_session/` | Sample Cyton recording from June 1, 2026 (OpenBCI GUI raw + BrainFlow CSV, 8 ch, 250 Hz). |
 
 ## Running it
