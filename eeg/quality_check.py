@@ -8,8 +8,9 @@ Flags the problems that make EEG unusable before any analysis is run:
   flat     - 1 s windows with essentially no variation that are not
              railed (dead channel or disconnected lead).
   noisy    - band-limited (1-40 Hz) RMS above a plausible scalp-EEG level,
-             computed only on the samples that are not railed.
-  mains    - 58-62 Hz power relative to 1-40 Hz power (60 Hz pickup).
+             measured on contiguous non-railed stretches of >= 4 s.
+  mains    - 58-62 Hz power relative to 1-40 Hz power (60 Hz pickup),
+             same stretches. '-' means no clean stretch was long enough.
 
 Reads BrainFlow CSVs (tab-separated, no header) and OpenBCI GUI
 "OpenBCI-RAW-*.txt" files.
@@ -37,6 +38,7 @@ MAX_RAILED_PCT = 5.0
 MAX_FLAT_PCT = 5.0
 MAX_RMS_UV = 100.0             # 1-40 Hz RMS; resting scalp EEG is ~10-50 uV
 MAX_MAINS_RATIO = 1.0
+MIN_RUN_S = 4                  # shortest clean stretch used for RMS / mains
 
 
 def load_recording(path):
@@ -50,6 +52,12 @@ def load_recording(path):
         lines = [ln for ln in f if not ln.startswith("%")]
     rows = [ln.split(",")[1:1 + N_EEG] for ln in lines[1:] if ln.strip()]
     return np.array(rows, dtype=float)
+
+
+def _good_runs(mask):
+    """(start, end) index pairs of contiguous True stretches in mask."""
+    edges = np.diff(np.r_[0, mask.astype(np.int8), 0])
+    return zip(np.flatnonzero(edges == 1), np.flatnonzero(edges == -1))
 
 
 def check_channel(x, fs=SAMPLE_RATE):
@@ -67,15 +75,24 @@ def check_channel(x, fs=SAMPLE_RATE):
     else:
         flat_pct = 0.0
 
-    good = x[~railed]
+    # RMS and mains are measured only on contiguous non-railed stretches of
+    # at least MIN_RUN_S. Splicing short fragments together would add step
+    # artifacts at the joins and swamp the spectrum.
     rms = mains = np.nan
-    if len(good) >= 4 * fs:
-        good = good - good.mean()
+    runs = [x[s:e] for s, e in _good_runs(~railed) if e - s >= MIN_RUN_S * fs]
+    if runs:
         sos = signal.butter(4, [1, 40], btype="bandpass", fs=fs, output="sos")
-        rms = float(np.sqrt(np.mean(signal.sosfiltfilt(sos, good) ** 2)))
-        f, pxx = signal.welch(good, fs=fs, nperseg=2 * fs)
-        eeg_band = pxx[(f >= 1) & (f <= 40)].sum()
-        mains = float(pxx[(f >= 58) & (f <= 62)].sum() / eeg_band) if eeg_band > 0 else np.nan
+        sq_sum, n_tot, eeg_p, mains_p = 0.0, 0, 0.0, 0.0
+        for seg in runs:
+            seg = seg - seg.mean()
+            filt = signal.sosfiltfilt(sos, seg)
+            sq_sum += float(np.sum(filt ** 2))
+            n_tot += len(filt)
+            f, pxx = signal.welch(seg, fs=fs, nperseg=2 * fs)
+            eeg_p += pxx[(f >= 1) & (f <= 40)].sum() * len(seg)
+            mains_p += pxx[(f >= 58) & (f <= 62)].sum() * len(seg)
+        rms = float(np.sqrt(sq_sum / n_tot))
+        mains = float(mains_p / eeg_p) if eeg_p > 0 else np.nan
 
     problems = []
     if railed_pct > MAX_RAILED_PCT:
@@ -107,7 +124,7 @@ def print_report(path, eeg, results):
     print(f"  {'channel':<8}{'railed %':>9}{'flat %':>8}{'RMS uV':>9}{'60Hz/EEG':>10}  status")
     for name, r in results.items():
         rms = f"{r['rms_uv']:.1f}" if np.isfinite(r["rms_uv"]) else "-"
-        mains = f"{r['mains_ratio']:.2f}" if np.isfinite(r["mains_ratio"]) else "-"
+        mains = f"{r['mains_ratio']:.2g}" if np.isfinite(r["mains_ratio"]) else "-"
         print(f"  {name:<8}{r['railed_pct']:>9.1f}{r['flat_pct']:>8.1f}{rms:>9}{mains:>10}  {r['status']}")
     n_ok = sum(r["status"] == "OK" for r in results.values())
     print(f"  -> {n_ok}/{len(results)} channels usable")
